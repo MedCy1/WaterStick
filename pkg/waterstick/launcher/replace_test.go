@@ -1,7 +1,15 @@
 package launcher
 
 import (
+	"context"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
+
+	"github.com/MedCy1/WaterStick/pkg/waterstick/adb"
+	"github.com/MedCy1/WaterStick/pkg/waterstick/packages"
 )
 
 // Android records the preferred home against the candidate set at the time it is set, so the
@@ -45,5 +53,40 @@ func TestHomeComponent(t *testing.T) {
 	out := "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\r\ncom.medcy1.wateros.launcher/.MainActivity\r\n"
 	if got := homeComponent(out); got != WaterOSHome {
 		t.Fatalf("got %q", got)
+	}
+}
+
+// Fire OS 8.1.8.6 refuses to touch firehomestarter: the user must see why, and the refusal to
+// re-enable it during rollback must not be reported as a failed restore.
+func TestReplaceProtectedPackage(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake adb is a shell script")
+	}
+	fake := filepath.Join(t.TempDir(), "adb")
+	script := `#!/bin/sh
+case "$*" in
+*"pm path"*) echo "package:/data/app/base.apk" ;;
+*"pm disable-user"*firehomestarter*|*"pm enable"*firehomestarter*)
+	echo "java.lang.SecurityException: Cannot disable a protected package: com.amazon.firehomestarter" >&2
+	exit 255 ;;
+*resolve-activity*) echo "com.amazon.firehomestarter/.HomeStarterActivity" ;;
+esac
+`
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	client := adb.NewClient(fake)
+	pkgMgr, err := packages.NewManager(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = NewCleaner(client, pkgMgr).ReplaceWithWaterOS(context.Background(), "test")
+	if err == nil {
+		t.Fatal("replace must fail on a protected package")
+	}
+	for _, want := range []string{"protects a system package", "SecurityException", "; stock home restored"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q must contain %q", err, want)
+		}
 	}
 }
