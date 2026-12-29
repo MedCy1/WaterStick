@@ -13,7 +13,7 @@ Fire OS 8 introduces changes that break older debloat scripts, including an upda
 | Network ad blocking | Standard Amazon DNS | Private DNS over TLS (DoT) | Resolves via AdGuard, Quad9, or Cloudflare |
 | Viewing surveillance | ACR background scanner active | Disabled | Stops continuous screen reporting (`com.amazon.tv.acr`) |
 | Frame rate matching | Fixed 60 Hz | Native 24 fps cinema cadence | Matches source frame rate in Prime Video, Kodi, and SmartTube |
-| Animation speed | 1.0x scale | 0.5x scale | Reduces transition latency across the interface |
+| Window and transition animations | 1.0x scale | 0.5x scale | Reduces transition latency across the interface |
 | Background memory | Streaming apps remain cached | Restricted via AppOps | Reclaims memory when exiting heavy streaming apps |
 | Stock launcher | Default | Preserved | Prevents black screen issues common on Fire OS 8 |
 
