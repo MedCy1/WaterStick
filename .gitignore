@@ -33,3 +33,6 @@ research/decompiled/
 
 # Wails frontend node_modules
 cmd/waterstick-gui/frontend/node_modules/
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
