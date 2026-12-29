@@ -18,6 +18,12 @@ import (
 //     If that launcher is disabled, HomeStrategyExecutor shows a spinner and retries every
 //     5 s forever: the "black screen / bootloop" seen when the stock launcher is disabled alone.
 //
+// Voice search: com.amazon.vizzini (LauncherSearchUtils / LauncherPackageRetriever) sends
+// com.amazon.tv.action.SHOW_SEARCH_RESULTS (extras term/text/source) and SHOW_TEXT_SEARCH to the
+// package named in Settings.Global NF_SEARCH_PACKAGE (remote mic) and FF_SEARCH_PACKAGE (far
+// field), defaulting to com.amazon.tv.launcher, which rewrites the key on every start. Pointing
+// both keys at WaterOS routes "Alexa, search ..." to WaterOS's own search screen.
+//
 // The safe swap therefore disables firehomestarter AND the stock launcher (both user-space,
 // reversible with `pm enable`), then pins WaterOS as the home activity. With both gone the HOME
 // candidates are WaterOS (priority 0) and Settings' FallbackHome (priority -1000), so WaterOS
@@ -48,6 +54,8 @@ func replaceSteps() []string {
 		"pm disable-user --user 0 " + HomeStarter,
 		"pm disable-user --user 0 " + StockLauncher,
 		"cmd package set-home-activity " + WaterOSHome,
+		"settings put global NF_SEARCH_PACKAGE " + WaterOSPackage,
+		"settings put global FF_SEARCH_PACKAGE " + WaterOSPackage,
 	}
 }
 
@@ -57,6 +65,8 @@ func restoreSteps() []string {
 		"pm enable " + StockLauncher,
 		"pm enable " + HomeStarter,
 		"cmd package set-home-activity " + StockHome,
+		"settings put global NF_SEARCH_PACKAGE " + StockLauncher,
+		"settings put global FF_SEARCH_PACKAGE " + StockLauncher,
 	}
 }
 

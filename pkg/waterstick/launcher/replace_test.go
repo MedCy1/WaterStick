@@ -1,7 +1,6 @@
 package launcher
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -9,12 +8,13 @@ import (
 // set-home step must come after the disables (replace) and after the enables (restore).
 func TestSwapOrder(t *testing.T) {
 	r := replaceSteps()
-	if !strings.Contains(r[len(r)-1], "set-home-activity "+WaterOSHome) {
-		t.Fatalf("replace must end with set-home-activity WaterOS, got %v", r)
+	home := indexOf(r, "cmd package set-home-activity "+WaterOSHome)
+	if home < 0 {
+		t.Fatalf("replace must set WaterOS as home, got %v", r)
 	}
 	for _, pkg := range []string{HomeStarter, StockLauncher} {
 		found := false
-		for _, s := range r[:len(r)-1] {
+		for _, s := range r[:home] {
 			found = found || s == "pm disable-user --user 0 "+pkg
 		}
 		if !found {
@@ -22,9 +22,23 @@ func TestSwapOrder(t *testing.T) {
 		}
 	}
 	s := restoreSteps()
-	if !strings.Contains(s[len(s)-1], "set-home-activity "+StockHome) || s[0] != "pm enable "+StockLauncher {
-		t.Fatalf("restore must enable the stock launcher first and set it home last, got %v", s)
+	if s[0] != "pm enable "+StockLauncher || indexOf(s, "cmd package set-home-activity "+StockHome) < 1 {
+		t.Fatalf("restore must enable the stock launcher before setting it home, got %v", s)
 	}
+	for _, key := range []string{"NF_SEARCH_PACKAGE", "FF_SEARCH_PACKAGE"} {
+		if indexOf(r, "settings put global "+key+" "+WaterOSPackage) < 0 || indexOf(s, "settings put global "+key+" "+StockLauncher) < 0 {
+			t.Errorf("voice search key %s must follow the home owner", key)
+		}
+	}
+}
+
+func indexOf(steps []string, want string) int {
+	for i, s := range steps {
+		if s == want {
+			return i
+		}
+	}
+	return -1
 }
 
 func TestHomeComponent(t *testing.T) {

@@ -538,8 +538,52 @@ async function warnSideMenuBlocked() {
     }
 }
 
+let homeStatus = null;
+
+// Home owner: WaterOS replaces the Amazon launcher, or the stock home is restored.
+async function loadHomeStatus() {
+    try {
+        homeStatus = await callGo('HomeStatus');
+    } catch (e) {
+        homeStatus = null;
+    }
+    const btn = document.getElementById('btn-toggle-home');
+    const detail = document.getElementById('home-owner-detail');
+    if (!btn) return;
+    if (!homeStatus) {
+        btn.className = 'btn btn-secondary btn-sm';
+        btn.textContent = 'Indisponible';
+        btn.disabled = true;
+        return;
+    }
+    btn.disabled = !homeStatus.wateros_installed && !homeStatus.wateros_is_home;
+    if (homeStatus.wateros_is_home) {
+        btn.className = 'btn btn-primary btn-sm';
+        btn.textContent = 'WaterOS (Amazon désactivé)';
+    } else {
+        btn.className = 'btn btn-secondary btn-sm';
+        btn.textContent = homeStatus.wateros_installed ? 'Amazon (Standard)' : 'Installez WaterOS d\'abord';
+    }
+    if (detail) detail.title = homeStatus.home_activity || '';
+}
+
+window.toggleHome = async function() {
+    const btn = document.getElementById('btn-toggle-home');
+    const toWaterOS = !(homeStatus && homeStatus.wateros_is_home);
+    btn.disabled = true;
+    btn.textContent = toWaterOS ? 'Remplacement...' : 'Restauration...';
+    try {
+        await callGo(toWaterOS ? 'ReplaceWithWaterOS' : 'RestoreStockHome');
+        showToast(toWaterOS ? 'WaterOS est maintenant l\'accueil. Le launcher Amazon ne consomme plus rien.' : 'Le launcher Amazon est de retour.', 'success');
+    } catch (e) {
+        showToast(String(e), 'error');
+    }
+    await loadHomeStatus();
+};
+
 async function loadTweaks() {
     warnSideMenuBlocked();
+    loadHomeStatus();
     try {
         const data = await callGo('GetTweakStatus');
         if (!data) return;
