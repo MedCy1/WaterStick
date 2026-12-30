@@ -16,7 +16,7 @@ type CleanOptions struct {
 	MuteBanner       bool    `json:"mute_banner"`
 	FreezeAdRows     bool    `json:"freeze_ad_rows"`
 	SpeedupUI        bool    `json:"speedup_ui"`
-	AnimationScale   float64 `json:"animation_scale"` // 0.0 for instant, 0.5 for accelerated
+	AnimationScale   float64 `json:"animation_scale"` // window and transition scale: 0.0 for instant, 0.5 for accelerated
 	ClearCache       bool    `json:"clear_cache"`
 	SilenceNavSounds bool    `json:"silence_nav_sounds"`
 }
@@ -65,6 +65,8 @@ type Status struct {
 	FrozenAdPackages    []string `json:"frozen_ad_packages"`
 	ActiveAdPackages    []string `json:"active_ad_packages"`
 	IsClean             bool     `json:"is_clean"`
+	// SideMenuBlocked: an animator scale below 1.0 keeps the stock side menu from opening anything.
+	SideMenuBlocked bool `json:"side_menu_blocked"`
 }
 
 // CommercialAdPackages are the packages responsible for ads and recommendation row injections on Home.
@@ -126,6 +128,7 @@ func (c *Cleaner) GetStatus(ctx context.Context, serial string) (*Status, error)
 	st.TransitionAnimScale = strings.TrimSpace(val)
 	val, _ = c.client.Shell(ctx, serial, "settings get global animator_duration_scale")
 	st.AnimatorScale = strings.TrimSpace(val)
+	st.SideMenuBlocked = sideMenuBlocked(st.AnimatorScale)
 
 	// 6. Check commercial ad packages
 	disabledMap, _ := c.pkgMgr.ListDisabled(ctx, serial)
@@ -143,6 +146,12 @@ func (c *Cleaner) GetStatus(ctx context.Context, serial string) (*Status, error)
 	}
 
 	return st, nil
+}
+
+// sideMenuBlocked reads a scale as printed by `settings get`; an unset one ("null") is the 1.0 default.
+func sideMenuBlocked(animatorScale string) bool {
+	v, err := strconv.ParseFloat(animatorScale, 64)
+	return err == nil && v < 1
 }
 
 // Clean applies the complete Stock Clean WaterOS optimizations to the launcher.
@@ -166,9 +175,11 @@ func (c *Cleaner) Clean(ctx context.Context, serial string, opts CleanOptions) (
 	// 2. Accelerate UI animations
 	if opts.SpeedupUI {
 		scaleStr := strconv.FormatFloat(opts.AnimationScale, 'f', 1, 64)
+		// The animator scale stays at 1.0: below it, the Fire OS 8.1.8.6 launcher closes its side menu
+		// without opening Settings or any other entry.
 		_, _ = c.client.Shell(ctx, serial, fmt.Sprintf("settings put global window_animation_scale %s", scaleStr))
 		_, _ = c.client.Shell(ctx, serial, fmt.Sprintf("settings put global transition_animation_scale %s", scaleStr))
-		_, _ = c.client.Shell(ctx, serial, fmt.Sprintf("settings put global animator_duration_scale %s", scaleStr))
+		_, _ = c.client.Shell(ctx, serial, "settings put global animator_duration_scale 1.0")
 		res.AnimationSpeedup = true
 	}
 

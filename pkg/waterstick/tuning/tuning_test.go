@@ -21,6 +21,9 @@ func TestDefaultTuningSettings(t *testing.T) {
 		if s.Key == "private_dns_specifier" && s.Value == "dns.adguard.com" {
 			foundDNS = true
 		}
+		if s.Key == "animator_duration_scale" && s.Value != "1.0" {
+			t.Errorf("animator_duration_scale must stay 1.0 or the stock side menu breaks, got %s", s.Value)
+		}
 	}
 
 	if !foundVideoAutoplay {

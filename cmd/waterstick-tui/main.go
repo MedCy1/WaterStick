@@ -320,7 +320,7 @@ func (m model) toggleLauncherCleanCmd() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		if m.launcherStatus != nil && m.launcherStatus.IsClean {
+		if m.launcherStatus != nil && m.launcherStatus.IsClean && !m.launcherStatus.SideMenuBlocked {
 			_, err := m.engine.RestoreStockLauncher(ctx, m.targetDevice)
 			if err != nil {
 				return actionDoneMsg{err: err, toastType: "error"}
@@ -1572,6 +1572,9 @@ func (m model) renderDebloat(w int) string {
 	lncStatus := lipgloss.NewStyle().Foreground(cTextMuted).Render("[ Standard Amazon (Pubs actives) ]")
 	if m.launcherStatus != nil && m.launcherStatus.IsClean {
 		lncStatus = lipgloss.NewStyle().Foreground(cGreen).Render("[ ACTIVÉ (Trailers muets, pubs gelées, UI 0.5x) ]")
+	}
+	if m.launcherStatus != nil && m.launcherStatus.SideMenuBlocked {
+		lncStatus = lipgloss.NewStyle().Bold(true).Foreground(cAccentCyan).Render("[ Menu Amazon bloqué : Entrée pour réparer ]")
 	}
 	if m.debloatCursor == 7 {
 		lncCursor = "▶ "

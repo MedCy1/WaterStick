@@ -920,6 +920,9 @@ freezes commercial recommendation rows, and flushes launcher cache.`,
 
 			fmt.Printf(" • Animation Scales:        Window=%s, Transition=%s, Animator=%s\n",
 				st.WindowAnimScale, st.TransitionAnimScale, st.AnimatorScale)
+			if st.SideMenuBlocked {
+				fmt.Println("   [WARN] The Animator scale is below 1.0: the Amazon side menu cannot open Settings. Run 'waterstick launcher clean' to repair it.")
+			}
 
 			fmt.Printf(" • Commercial Ad Packages:  %d frozen / %d total\n",
 				len(st.FrozenAdPackages), len(st.FrozenAdPackages)+len(st.ActiveAdPackages))

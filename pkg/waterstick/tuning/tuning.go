@@ -147,11 +147,12 @@ func DefaultTuningSettings(dnsProvider string) []models.SystemSetting {
 			Value:       "0.5",
 			Description: "Accelerate transition animations (2x faster)",
 		},
+		// Below 1.0, the Fire OS 8.1.8.6 launcher closes its side menu without opening Settings.
 		{
 			Namespace:   "global",
 			Key:         "animator_duration_scale",
-			Value:       "0.5",
-			Description: "Accelerate animator duration (2x faster)",
+			Value:       "1.0",
+			Description: "Keep standard animator duration (the stock side menu needs it)",
 		},
 	}
 }
