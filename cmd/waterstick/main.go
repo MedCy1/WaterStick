@@ -1029,6 +1029,7 @@ freezes commercial recommendation rows, and flushes launcher cache.`,
 				fmt.Printf("Home starter off:     %v\n", st.StarterDisabled)
 				if st.WaterOSIsHome {
 					fmt.Println("[OK] WaterOS is the home screen; the Amazon launcher uses no RAM.")
+					fmt.Println("[WARN] Alexa voice search shows no results with WaterOS as home. Use its on-screen search, or 'waterstick launcher stock' to get voice search back.")
 				} else {
 					fmt.Println("[OK] The Amazon launcher is the home screen.")
 				}
@@ -1036,7 +1037,7 @@ freezes commercial recommendation rows, and flushes launcher cache.`,
 			},
 		}
 	}
-	launcherReplaceCmd := homeCmd("replace", "Make WaterOS the only home screen and disable the Amazon launcher (reversible with 'launcher stock')",
+	launcherReplaceCmd := homeCmd("replace", "Make WaterOS the only home screen and disable the Amazon launcher; Alexa voice search stops showing results (reversible with 'launcher stock')",
 		func(e *waterstick.Engine, ctx context.Context, s string) (*launcher.HomeStatus, error) { return e.ReplaceWithWaterOS(ctx, s) })
 	launcherStockCmd := homeCmd("stock", "Re-enable the Amazon launcher and give it the Home button back",
 		func(e *waterstick.Engine, ctx context.Context, s string) (*launcher.HomeStatus, error) { return e.RestoreStockHome(ctx, s) })

@@ -574,7 +574,7 @@ window.toggleHome = async function() {
     btn.textContent = toWaterOS ? 'Remplacement...' : 'Restauration...';
     try {
         await callGo(toWaterOS ? 'ReplaceWithWaterOS' : 'RestoreStockHome');
-        showToast(toWaterOS ? 'WaterOS est maintenant l\'accueil. Le launcher Amazon ne consomme plus rien.' : 'Le launcher Amazon est de retour.', 'success');
+        showToast(toWaterOS ? 'WaterOS est maintenant l\'accueil. La recherche vocale Alexa n\'affiche plus de résultats.' : 'Le launcher Amazon est de retour.', 'success');
     } catch (e) {
         showToast(String(e), 'error');
     }

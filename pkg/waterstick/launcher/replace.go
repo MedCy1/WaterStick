@@ -24,6 +24,8 @@ import (
 // package named in Settings.Global NF_SEARCH_PACKAGE (remote mic) and FF_SEARCH_PACKAGE (far
 // field), defaulting to com.amazon.tv.launcher, which rewrites the key on every start. Pointing
 // both keys at WaterOS routes "Alexa, search ..." to WaterOS's own search screen.
+// Fire OS 8.1.8.6 ignores these keys: Alexa targets the stock launcher even when it is disabled
+// (docs/REVERSE_ENGINEERING.md, Fire OS 8.1.8.6 notes).
 //
 // The safe swap therefore disables firehomestarter AND the stock launcher (both user-space,
 // reversible with `pm enable`), then pins WaterOS as the home activity. With both gone the HOME
