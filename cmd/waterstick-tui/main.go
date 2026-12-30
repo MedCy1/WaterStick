@@ -353,7 +353,7 @@ func (m model) toggleHomeCmd() tea.Cmd {
 		if _, err := m.engine.ReplaceWithWaterOS(ctx, m.targetDevice); err != nil {
 			return actionDoneMsg{err: err, toastType: "error"}
 		}
-		return actionDoneMsg{msg: "WaterOS est l'accueil : le launcher Amazon ne consomme plus rien", toastType: "success"}
+		return actionDoneMsg{msg: "WaterOS est l'accueil. La recherche vocale Alexa n'affiche plus de résultats", toastType: "success"}
 	}
 }
 
@@ -1621,6 +1621,7 @@ func (m model) renderDebloat(w int) string {
 		homeStyle = lipgloss.NewStyle().Bold(true).Foreground(cAccentCyan)
 	}
 	tweakLines = append(tweakLines, fmt.Sprintf("%s%s %s", homeCursor, homeStyle.Render("Accueil WaterOS (remplace)     :"), homeStatus))
+	tweakLines = append(tweakLines, lipgloss.NewStyle().Foreground(cTextMuted).Render("    Avec WaterOS, la recherche vocale Alexa n'affiche pas de résultats"))
 
 	tweaksBoxStyle := cardStyle
 	if m.debloatCursor >= 2 {
