@@ -65,6 +65,8 @@ type Status struct {
 	FrozenAdPackages    []string `json:"frozen_ad_packages"`
 	ActiveAdPackages    []string `json:"active_ad_packages"`
 	IsClean             bool     `json:"is_clean"`
+	// SideMenuBlocked: an animator scale below 1.0 keeps the stock side menu from opening anything.
+	SideMenuBlocked bool `json:"side_menu_blocked"`
 }
 
 // CommercialAdPackages are the packages responsible for ads and recommendation row injections on Home.
@@ -126,6 +128,7 @@ func (c *Cleaner) GetStatus(ctx context.Context, serial string) (*Status, error)
 	st.TransitionAnimScale = strings.TrimSpace(val)
 	val, _ = c.client.Shell(ctx, serial, "settings get global animator_duration_scale")
 	st.AnimatorScale = strings.TrimSpace(val)
+	st.SideMenuBlocked = sideMenuBlocked(st.AnimatorScale)
 
 	// 6. Check commercial ad packages
 	disabledMap, _ := c.pkgMgr.ListDisabled(ctx, serial)
@@ -143,6 +146,12 @@ func (c *Cleaner) GetStatus(ctx context.Context, serial string) (*Status, error)
 	}
 
 	return st, nil
+}
+
+// sideMenuBlocked reads a scale as printed by `settings get`; an unset one ("null") is the 1.0 default.
+func sideMenuBlocked(animatorScale string) bool {
+	v, err := strconv.ParseFloat(animatorScale, 64)
+	return err == nil && v < 1
 }
 
 // Clean applies the complete Stock Clean WaterOS optimizations to the launcher.

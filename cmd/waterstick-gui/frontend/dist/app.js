@@ -524,7 +524,22 @@ window.addEventListener('DOMContentLoaded', async () => {
 // -------------------------------------------------------------
 let tweakData = null;
 
+// Older WaterStick versions sped up the animator, which keeps the Amazon side menu from opening Settings.
+let sideMenuWarned = false;
+async function warnSideMenuBlocked() {
+    if (sideMenuWarned) return;
+    try {
+        const st = await callGo('GetLauncherStatus');
+        if (!st || !st.side_menu_blocked) return;
+        sideMenuWarned = true;
+        showToast('Le menu ☰ d\'Amazon est bloqué par un ancien réglage. Réappliquez un profil de debloat pour le réparer.', 'error');
+    } catch (e) {
+        console.warn('Failed to read launcher status', e);
+    }
+}
+
 async function loadTweaks() {
+    warnSideMenuBlocked();
     try {
         const data = await callGo('GetTweakStatus');
         if (!data) return;

@@ -83,3 +83,11 @@ func TestCleanKeepsAnimatorScale(t *testing.T) {
 		}
 	}
 }
+
+func TestSideMenuBlocked(t *testing.T) {
+	for scale, want := range map[string]bool{"0.5": true, "0.0": true, "1.0": false, "1": false, "null": false, "": false} {
+		if got := sideMenuBlocked(scale); got != want {
+			t.Errorf("sideMenuBlocked(%q) = %v, want %v", scale, got, want)
+		}
+	}
+}
