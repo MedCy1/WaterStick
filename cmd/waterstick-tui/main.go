@@ -55,7 +55,8 @@ type model struct {
 	tweakPower     tuning.PowerTweakConfig
 	tweakDNS       tuning.DNSTweakConfig
 	launcherStatus *launcher.Status
-	debloatCursor  int // 0: Profil Équilibré, 1: Profil Streamer, 2: Ampli Optique, 3: Nav sounds, 4: Match 24p, 5: Ambient, 6: DNS DoT, 7: Stock Clean WaterOS
+	homeStatus     *launcher.HomeStatus
+	debloatCursor  int // 0: Profil Équilibré, 1: Profil Streamer, 2: Ampli Optique, 3: Nav sounds, 4: Match 24p, 5: Ambient, 6: DNS DoT, 7: Stock Clean WaterOS, 8: Accueil WaterOS
 
 	// Diagnostics Focus & Navigation
 	healthFocusZone int // 0: Top Toolbar, 1: Package Explorer
@@ -159,6 +160,7 @@ type diagMsg struct {
 	pwr      tuning.PowerTweakConfig
 	dns      tuning.DNSTweakConfig
 	launcher *launcher.Status
+	home     *launcher.HomeStatus
 	err      error
 }
 
@@ -177,7 +179,8 @@ func (m model) fetchDiagnosticsCmd() tea.Cmd {
 		pwr, _ := m.engine.GetPowerTweakConfig(ctx, m.targetDevice)
 		dns, _ := m.engine.GetDNSTweakConfig(ctx, m.targetDevice)
 		lnc, _ := m.engine.GetLauncherStatus(ctx, m.targetDevice)
-		return diagMsg{dev: info, pkgs: pkgs, apps: apps, audio: audio, disp: disp, pwr: pwr, dns: dns, launcher: lnc}
+		home, _ := m.engine.HomeStatus(ctx, m.targetDevice)
+		return diagMsg{dev: info, pkgs: pkgs, apps: apps, audio: audio, disp: disp, pwr: pwr, dns: dns, launcher: lnc, home: home}
 	}
 }
 
@@ -336,6 +339,23 @@ func (m model) toggleLauncherCleanCmd() tea.Cmd {
 	}
 }
 
+// toggleHomeCmd swaps the Home owner: WaterOS replaces the Amazon launcher, or the stock home returns.
+func (m model) toggleHomeCmd() tea.Cmd {
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if m.homeStatus != nil && m.homeStatus.WaterOSIsHome {
+			if _, err := m.engine.RestoreStockHome(ctx, m.targetDevice); err != nil {
+				return actionDoneMsg{err: err, toastType: "error"}
+			}
+			return actionDoneMsg{msg: "Launcher Amazon de retour comme accueil", toastType: "info"}
+		}
+		if _, err := m.engine.ReplaceWithWaterOS(ctx, m.targetDevice); err != nil {
+			return actionDoneMsg{err: err, toastType: "error"}
+		}
+		return actionDoneMsg{msg: "WaterOS est l'accueil : le launcher Amazon ne consomme plus rien", toastType: "success"}
+	}
+}
 
 func (m model) rollbackCmd() tea.Cmd {
 	return func() tea.Msg {
@@ -710,7 +730,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case "down", "j":
 				if m.debloatCursor == 0 || m.debloatCursor == 1 {
 					m.debloatCursor = 2
-				} else if m.debloatCursor < 7 {
+				} else if m.debloatCursor < 8 {
 					m.debloatCursor++
 				}
 			case "left", "h":
@@ -772,6 +792,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.isBusy = true
 					m.statusMsg = "Bascule Stock Clean WaterOS (Launcher)..."
 					return m, m.toggleLauncherCleanCmd()
+				} else if m.debloatCursor == 8 {
+					m.isBusy = true
+					m.statusMsg = "Bascule de l'accueil (WaterOS / Amazon)..."
+					return m, m.toggleHomeCmd()
 				}
 			}
 
@@ -982,6 +1006,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.tweakPower = msg.pwr
 			m.tweakDNS = msg.dns
 			m.launcherStatus = msg.launcher
+			m.homeStatus = msg.home
 			if len(msg.apps) > 0 {
 				m.apps = msg.apps
 			}
@@ -1581,6 +1606,21 @@ func (m model) renderDebloat(w int) string {
 		lncStyle = lipgloss.NewStyle().Bold(true).Foreground(cAccentCyan)
 	}
 	tweakLines = append(tweakLines, fmt.Sprintf("%s%s %s", lncCursor, lncStyle.Render("Stock Clean WaterOS (Launcher) :"), lncStatus))
+
+	// 8. WaterOS as the only home (Amazon launcher disabled, reversible)
+	homeCursor := "  "
+	homeStyle := lipgloss.NewStyle().Foreground(cTextSub)
+	homeStatus := lipgloss.NewStyle().Foreground(cTextMuted).Render("[ Amazon (Standard) ]")
+	if m.homeStatus != nil && m.homeStatus.WaterOSIsHome {
+		homeStatus = lipgloss.NewStyle().Foreground(cGreen).Render("[ WaterOS (launcher Amazon désactivé) ]")
+	} else if m.homeStatus != nil && !m.homeStatus.WaterOSInstalled {
+		homeStatus = lipgloss.NewStyle().Foreground(cTextMuted).Render("[ Installez WaterOS depuis l'onglet Apps ]")
+	}
+	if m.debloatCursor == 8 {
+		homeCursor = "▶ "
+		homeStyle = lipgloss.NewStyle().Bold(true).Foreground(cAccentCyan)
+	}
+	tweakLines = append(tweakLines, fmt.Sprintf("%s%s %s", homeCursor, homeStyle.Render("Accueil WaterOS (remplace)     :"), homeStatus))
 
 	tweaksBoxStyle := cardStyle
 	if m.debloatCursor >= 2 {

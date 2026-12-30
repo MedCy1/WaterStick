@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Components involved in swapping the Fire OS home screen.
@@ -17,6 +18,12 @@ import (
 //     EnableComponentStartStrategy re-enables com.amazon.tv.launcher's HomeActivity_vNext.
 //     If that launcher is disabled, HomeStrategyExecutor shows a spinner and retries every
 //     5 s forever: the "black screen / bootloop" seen when the stock launcher is disabled alone.
+//
+// Voice search: com.amazon.vizzini (LauncherSearchUtils / LauncherPackageRetriever) sends
+// com.amazon.tv.action.SHOW_SEARCH_RESULTS (extras term/text/source) and SHOW_TEXT_SEARCH to the
+// package named in Settings.Global NF_SEARCH_PACKAGE (remote mic) and FF_SEARCH_PACKAGE (far
+// field), defaulting to com.amazon.tv.launcher, which rewrites the key on every start. Pointing
+// both keys at WaterOS routes "Alexa, search ..." to WaterOS's own search screen.
 //
 // The safe swap therefore disables firehomestarter AND the stock launcher (both user-space,
 // reversible with `pm enable`), then pins WaterOS as the home activity. With both gone the HOME
@@ -48,6 +55,8 @@ func replaceSteps() []string {
 		"pm disable-user --user 0 " + HomeStarter,
 		"pm disable-user --user 0 " + StockLauncher,
 		"cmd package set-home-activity " + WaterOSHome,
+		"settings put global NF_SEARCH_PACKAGE " + WaterOSPackage,
+		"settings put global FF_SEARCH_PACKAGE " + WaterOSPackage,
 	}
 }
 
@@ -57,6 +66,8 @@ func restoreSteps() []string {
 		"pm enable " + StockLauncher,
 		"pm enable " + HomeStarter,
 		"cmd package set-home-activity " + StockHome,
+		"settings put global NF_SEARCH_PACKAGE " + StockLauncher,
+		"settings put global FF_SEARCH_PACKAGE " + StockLauncher,
 	}
 }
 
@@ -96,31 +107,59 @@ func (c *Cleaner) ReplaceWithWaterOS(ctx context.Context, serial string) (*HomeS
 		return nil, fmt.Errorf("WaterOS Launcher is not installed: run 'waterstick install wateros-launcher' first")
 	}
 	for _, step := range replaceSteps() {
-		out, err := c.client.Shell(ctx, serial, step)
-		if err != nil || strings.Contains(strings.ToLower(out), "error") || strings.Contains(out, "Exception") {
-			_, _ = c.RestoreStockHome(ctx, serial)
-			return nil, fmt.Errorf("step %q failed (%s), stock home restored", step, strings.TrimSpace(out))
+		if err := c.runStep(ctx, serial, step); err != nil {
+			if isProtected(err) {
+				err = fmt.Errorf("this Fire TV protects a system package, so WaterOS cannot replace the Amazon home here ('waterstick launcher clean' still works): %w", err)
+			}
+			return nil, c.rollback(ctx, serial, err)
 		}
 	}
 	st, err := c.HomeStatus(ctx, serial)
-	if err != nil || !st.WaterOSIsHome {
-		_, _ = c.RestoreStockHome(ctx, serial)
-		got := ""
-		if st != nil {
-			got = st.HomeActivity
-		}
-		return nil, fmt.Errorf("home resolved to %q instead of WaterOS, stock home restored", got)
+	if err != nil {
+		return nil, c.rollback(ctx, serial, err)
+	}
+	if !st.WaterOSIsHome {
+		return nil, c.rollback(ctx, serial, fmt.Errorf("home resolved to %q instead of WaterOS", st.HomeActivity))
 	}
 	_, _ = c.client.Shell(ctx, serial, "input keyevent KEYCODE_HOME")
 	return st, nil
+}
+
+// runStep runs one swap command. Some Fire OS commands report failure on stdout with exit code 0.
+func (c *Cleaner) runStep(ctx context.Context, serial, step string) error {
+	out, err := c.client.Shell(ctx, serial, step)
+	if err == nil && (strings.Contains(strings.ToLower(out), "error") || strings.Contains(out, "Exception")) {
+		err = fmt.Errorf("%s", strings.TrimSpace(out))
+	}
+	if err != nil {
+		return fmt.Errorf("step %q failed: %w", step, err)
+	}
+	return nil
+}
+
+// isProtected reports Fire OS refusing to change a protected package's state.
+func isProtected(err error) bool {
+	return strings.Contains(err.Error(), "protected package")
+}
+
+// rollback restores the stock home after a failed swap and says whether that worked. It does not
+// inherit ctx's deadline: a timed-out swap must still be undone.
+func (c *Cleaner) rollback(ctx context.Context, serial string, cause error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if _, err := c.RestoreStockHome(ctx, serial); err != nil {
+		return fmt.Errorf("%w; restoring the stock home also failed: %v", cause, err)
+	}
+	return fmt.Errorf("%w; stock home restored", cause)
 }
 
 // RestoreStockHome re-enables the Amazon launcher and its home starter and gives Home back to it.
 func (c *Cleaner) RestoreStockHome(ctx context.Context, serial string) (*HomeStatus, error) {
 	var errs []string
 	for _, step := range restoreSteps() {
-		if out, err := c.client.Shell(ctx, serial, step); err != nil {
-			errs = append(errs, fmt.Sprintf("%s: %s", step, strings.TrimSpace(out)))
+		// A protected package can't have been disabled, so failing to enable it is harmless.
+		if err := c.runStep(ctx, serial, step); err != nil && !isProtected(err) {
+			errs = append(errs, err.Error())
 		}
 	}
 	_, _ = c.client.Shell(ctx, serial, "input keyevent KEYCODE_HOME")
