@@ -279,3 +279,9 @@ Decompiled from `research/apks/com.amazon.firehomestarter.apk`; verified on `kar
   * Inputs and the Prime content rows.
 * The Home long-press quick menu (`com.amazon.tv.quicksettings`) keeps working. WaterOS handles `MAINSETTINGS` itself, so that menu's Settings button keeps working too.
 * Rollback (`waterstick launcher stock`): `pm enable` both packages, then `cmd package set-home-activity com.amazon.tv.launcher/.ui.HomeActivity_vNext`.
+
+### Fire OS 8.1.8.6 notes
+
+* The swap and its rollback work on `karat` with 8.1.8.6. On another Fire TV Stick with the same version, `pm disable-user` on `com.amazon.firehomestarter` was reported to fail with `SecurityException: Cannot disable a protected package`. The version alone does not decide it; `launcher replace` then restores the stock home.
+* `com.amazon.tv.settings.v2` guards Display and Sounds, Preferences, Account and Accessibility with `com.amazon.tv.permission.LAUNCHER_SETTINGS` (`signature|privileged`), so WaterOS cannot open them. The quick menu (long press Home) still offers display, audio and accessibility settings. Preferences and Account need `waterstick launcher stock`.
+* With `animator_duration_scale` below 1.0, the stock launcher closes its side menu without opening the chosen entry (log: `NavigationActivity: onStop with slideoutState=false`). The window and transition scales have no such effect.

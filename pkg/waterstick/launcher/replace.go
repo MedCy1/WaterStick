@@ -109,7 +109,7 @@ func (c *Cleaner) ReplaceWithWaterOS(ctx context.Context, serial string) (*HomeS
 	for _, step := range replaceSteps() {
 		if err := c.runStep(ctx, serial, step); err != nil {
 			if isProtected(err) {
-				err = fmt.Errorf("this Fire OS version protects a system package, so WaterOS cannot replace the Amazon home here ('waterstick launcher clean' still works): %w", err)
+				err = fmt.Errorf("this Fire TV protects a system package, so WaterOS cannot replace the Amazon home here ('waterstick launcher clean' still works): %w", err)
 			}
 			return nil, c.rollback(ctx, serial, err)
 		}

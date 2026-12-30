@@ -56,7 +56,7 @@ func TestHomeComponent(t *testing.T) {
 	}
 }
 
-// Fire OS 8.1.8.6 refuses to touch firehomestarter: the user must see why, and the refusal to
+// Some Fire TVs refuse to touch firehomestarter: the user must see why, and the refusal to
 // re-enable it during rollback must not be reported as a failed restore.
 func TestReplaceProtectedPackage(t *testing.T) {
 	if runtime.GOOS == "windows" {
